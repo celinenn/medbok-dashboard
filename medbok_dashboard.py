@@ -69,7 +69,7 @@ DOSE_COLS = [
 LABEL_COLOR = {
     "tepat_waktu": "tab:green",
     "terlambat": "tab:orange",
-    "terlewat_jauh": "tab:red",
+    "terlewat": "tab:red",
 }
 
 # ===================== STATE =====================
@@ -167,11 +167,9 @@ def build_rows(now):
         via_blynk = int(src == "blynk") if src in CONFIRM_SOURCES else ""
 
         if conf is not None:
-            label = "tepat_waktu" if d_conf <= TEPAT_MENIT else "terlambat"
+            label = "tepat_waktu" if d_conf < 10 else ("terlambat" if d_conf < 120 else "terlewat")
         elif now >= window_end(date, ruang):
-            label = "terlewat_jauh"
-        else:
-            label = "menunggu"
+            label = "terlewat"
 
         rows.append(
             {
