@@ -51,8 +51,16 @@ EVENTS = ("schedule_due", "box_opened", "box_closed", "dose_confirmed")
 CONFIRM_SOURCES = ("button", "blynk")
 EVENT_COLS = ["received_at", "device_ts", "event", "ruang", "seq", "source", "raw_payload"]
 DOSE_COLS = [
+    "user_id",
+    "persona",
+    "persona_ruang",
     "date",
     "ruang",
+    "weekend",
+    "scheduled",
+    "drink_ts",
+    "taken",
+    "error_min",
     "weekday",
     "scheduled_time",
     "schedule_event_logged",
@@ -165,7 +173,10 @@ def build_rows(now):
         d_conf = minutes(conf, sched)
         src = rec["source"] if conf is not None else ""
         via_blynk = int(src == "blynk") if src in CONFIRM_SOURCES else ""
+        taken = int(conf is not None)
+        wd = date.weekday()
 
+        label = ""
         if conf is not None:
             label = "tepat_waktu" if d_conf < 10 else ("terlambat" if d_conf < 120 else "terlewat")
         elif now >= window_end(date, ruang):
@@ -173,9 +184,17 @@ def build_rows(now):
 
         rows.append(
             {
+                "user_id": "",
+                "persona": "",
+                "persona_ruang": "",
                 "date": date.isoformat(),
                 "ruang": ruang,
-                "weekday": date.weekday(),  # 0 = Senin
+                "weekend": int(wd in (5, 6)),
+                "scheduled": sched.isoformat(),
+                "drink_ts": conf.isoformat() if conf is not None else "",
+                "taken": taken,
+                "error_min": "" if d_conf is None else d_conf,
+                "weekday": wd,  # 0 = Senin
                 "scheduled_time": fmt(sched),
                 "schedule_event_logged": int(rec["due"]),
                 "first_open_time": fmt(first_open),
@@ -383,7 +402,7 @@ def draw_delay(ax, rows):
 
 def draw_counts(ax, rows):
     ax.clear()
-    cnt = Counter(r["label"] for r in rows)
+    cnt = Counter(r["label"] for r in rows if r["label"])
     names = list(LABEL_COLOR)
     vals = [cnt.get(n, 0) for n in names]
     ax.bar(names, vals, color=[LABEL_COLOR[n] for n in names])
@@ -418,7 +437,7 @@ def update(_):
 
     nr, nt = next_due(now)
     sisa = int((nt - now).total_seconds() // 60) if nt else 0
-    today = {r["ruang"]: r["label"] for r in rows if r["_date"] == now.date()}
+    today = {r["ruang"]: r["label"] for r in rows if r["_date"] == now.date() and r["label"]}
     lines = [
         f"Perangkat : {dev}",
         f"Berikutnya: {nr} {nt:%H:%M} ({sisa // 60} jam {sisa % 60} mnt lagi)" if nt else "Berikutnya: -",
